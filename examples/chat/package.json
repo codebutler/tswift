@@ -1,0 +1,16 @@
+{
+  "name": "@examples/chat",
+  "version": "0.0.0",
+  "private": true,
+  "description": "A chat with a language model on your Mac.",
+  "type": "module",
+  "exports": {
+    "./*": "./*.ts"
+  },
+  "scripts": {
+    "start": "bun run ChatApp.ts"
+  },
+  "dependencies": {
+    "tswift": "workspace:*"
+  }
+}

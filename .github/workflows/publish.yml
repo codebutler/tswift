@@ -1,0 +1,113 @@
+name: Publish to npm
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      dry-run:
+        description: "Skip the actual npm publish (tarball-only test)"
+        type: boolean
+        default: true
+
+jobs:
+  publish:
+    # The image with the pinned SDK; see ci.yml.
+    runs-on: xcode-27
+    timeout-minutes: 90
+
+    permissions:
+      contents: read
+      # Needed for the OIDC-based npm publish (no long-lived NPM_TOKEN).
+      # Falls back to the NPM_TOKEN secret if the repo hasn't enabled trusted
+      # publishing — see "Release" in docs/RELEASE.md for setup.
+      id-token: write
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - name: Install Node (for npm publish)
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          registry-url: "https://registry.npmjs.org"
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+        # The package itself has no runtime dependencies, but --frozen-lockfile
+        # catches devDependency drift between local and CI.
+
+      - name: Build native libraries
+        run: bun run build
+
+      - name: Build Swift test fixtures
+        run: make -C tests/fixtures
+
+      - name: Typecheck
+        run: bun run typecheck
+
+      - name: Lint
+        run: bun lint --quiet
+
+      - name: Test
+        run: bun test tests/
+
+      - name: Distribution build
+        run: bun run build:dist
+
+      - name: Pack tarball
+        id: pack
+        run: |
+          (cd packages/tswift && bun pm pack --destination ../..)
+          tarball=$(ls tswift-*.tgz | head -1)
+          echo "tarball=$tarball" >> "$GITHUB_OUTPUT"
+          echo "Produced $tarball"
+
+      - name: Upload tarball artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: tswift-tarball
+          path: ${{ steps.pack.outputs.tarball }}
+          retention-days: 30
+
+      - name: Inspect tarball contents
+        run: |
+          tar -tzf "${{ steps.pack.outputs.tarball }}" | sort
+          echo "---"
+          tar -xzf "${{ steps.pack.outputs.tarball }}" -C /tmp package/package.json
+          cat /tmp/package/package.json
+
+      - name: Verify the native libraries are in the tarball
+        run: |
+          tar -tzf "${{ steps.pack.outputs.tarball }}" > /tmp/files.txt
+          for lib in libtrampoline libswiftui_adapters client/SwiftUI; do
+            grep -qx "package/src/trampoline/$lib.dylib" /tmp/files.txt \
+              || { echo "::error::$lib.dylib missing from tarball"; exit 1; }
+          done
+
+      - name: Publish to npm (tag push only)
+        if: startsWith(github.ref, 'refs/tags/v') && github.event.inputs.dry-run != 'true'
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          # Determine dist-tag from version: 0.1.0-alpha.0 -> "alpha",
+          # 0.1.0 -> "latest". This stays in sync with the release cadence
+          # described in docs/RELEASE.md.
+          version=$(node -p "require('./packages/tswift/package.json').version")
+          if [[ "$version" == *"-alpha."* ]]; then
+            dist_tag=alpha
+          elif [[ "$version" == *"-beta."* ]]; then
+            dist_tag=beta
+          elif [[ "$version" == *"-rc."* ]]; then
+            dist_tag=rc
+          else
+            dist_tag=latest
+          fi
+          echo "Publishing $version with --tag $dist_tag"
+          npm publish "./${{ steps.pack.outputs.tarball }}" --tag "$dist_tag" --access public --provenance

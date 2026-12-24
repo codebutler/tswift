@@ -1,0 +1,13 @@
+{
+  "name": "@tswift/fmt",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Bun's formatter, with a line for each call of a chain.",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "typescript": "^5.4.0"
+  }
+}

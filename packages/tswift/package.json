@@ -1,0 +1,76 @@
+{
+  "name": "tswift",
+  "version": "0.1.0-alpha.0",
+  "description": "SwiftUI apps in TypeScript: call Apple's Swift and Objective-C libraries from Bun, with no Swift compiler.",
+  "keywords": [
+    "appkit",
+    "bun",
+    "codegen",
+    "ffi",
+    "macos",
+    "objc",
+    "swift",
+    "swiftui"
+  ],
+  "homepage": "https://github.com/codebutler/tswift#readme",
+  "bugs": {
+    "url": "https://github.com/codebutler/tswift/issues"
+  },
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/codebutler/tswift.git",
+    "directory": "packages/tswift"
+  },
+  "bin": {
+    "tswift": "./src/codegen/cli-library.ts"
+  },
+  "files": [
+    "src/**/*.ts",
+    "src/**/*.s",
+    "src/objc/declarations.c",
+    "src/trampoline/Makefile",
+    "src/trampoline/*.c",
+    "src/trampoline/*.m",
+    "src/trampoline/*.swift",
+    "src/trampoline/libtrampoline.dylib",
+    "src/trampoline/libswiftui_adapters.dylib",
+    "src/trampoline/client/*",
+    "scripts/postinstall.ts",
+    "scripts/build-client-library.ts",
+    "scripts/regen-all.ts",
+    "scripts/gen-function-catalog.ts",
+    "README.md"
+  ],
+  "os": [
+    "darwin"
+  ],
+  "cpu": [
+    "arm64",
+    "x64"
+  ],
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./*": "./generated/api/*.ts",
+    "./SwiftUI": "./src/swiftui/index.ts",
+    "./objc": "./src/objc/index.ts",
+    "./objc/*": "./generated/objc/*.ts",
+    "./internal/*": "./src/*.ts",
+    "./internal/api/*": "./generated/api/*.ts",
+    "./package.json": "./package.json"
+  },
+  "scripts": {
+    "build": "make -C src/trampoline",
+    "build:dist": "bun run scripts/build-dist.ts",
+    "prepack": "bun run scripts/build-dist.ts",
+    "postinstall": "bun run scripts/postinstall.ts",
+    "codegen": "bun run scripts/regen-all.ts",
+    "codegen:objc": "bun run src/objc/fw-codegen-cli.ts",
+    "codegen:swift": "bun run scripts/gen-function-catalog.ts",
+    "codegen:check": "bun run scripts/check-codegen-determinism.ts"
+  },
+  "engines": {
+    "bun": ">=1.5.0"
+  }
+}

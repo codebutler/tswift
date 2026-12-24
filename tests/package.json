@@ -1,0 +1,17 @@
+{
+  "name": "@tswift/tests",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@tswift/fmt": "workspace:*",
+    "@tswift/package-app": "workspace:*",
+    "@examples/chat": "workspace:*",
+    "@examples/kitchen-sink": "workspace:*",
+    "@examples/landmarks": "workspace:*",
+    "@examples/sketch": "workspace:*",
+    "@examples/todo": "workspace:*",
+    "tswift": "workspace:*",
+    "typescript": "^5.4.0"
+  }
+}

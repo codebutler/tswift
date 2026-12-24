@@ -1,0 +1,31 @@
+# Git hooks. `git commit --no-verify` skips them.
+
+pre-commit:
+  parallel: true
+  commands:
+    typecheck:
+      run: bun run typecheck
+      tags: typecheck
+
+    lint:
+      run: bun lint --quiet
+      tags: lint
+
+    fmt:
+      run: bun fmt --check
+      tags: fmt
+
+    # What is generated must have the types it says it has.
+    generated-as-unknown:
+      run: |
+        if grep -R -l --include='*.ts' -F 'as unknown as' packages/tswift/generated 2>/dev/null; then
+          echo "generated/ casts through unknown: fix what generates it"
+          exit 1
+        fi
+      tags: regression-guard
+
+pre-push:
+  commands:
+    runtime-tests:
+      run: bun test tests/runtime
+      tags: tests

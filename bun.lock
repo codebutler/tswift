@@ -1,0 +1,146 @@
+{
+  "lockfileVersion": 2,
+  "configVersion": 1,
+  "workspaces": {
+    "": {
+      "name": "tswift-workspace",
+      "devDependencies": {
+        "@types/bun": "latest",
+        "lefthook": "^2.1.6",
+        "typescript": "^5.4.0",
+      },
+    },
+    "benchmarks": {
+      "name": "@tswift/benchmarks",
+      "version": "0.0.0",
+      "dependencies": {
+        "tswift": "workspace:*",
+      },
+    },
+    "examples/chat": {
+      "name": "@examples/chat",
+      "version": "0.0.0",
+      "dependencies": {
+        "tswift": "workspace:*",
+      },
+    },
+    "examples/kitchen-sink": {
+      "name": "@examples/kitchen-sink",
+      "version": "0.0.0",
+      "dependencies": {
+        "tswift": "workspace:*",
+      },
+    },
+    "examples/landmarks": {
+      "name": "@examples/landmarks",
+      "version": "0.0.0",
+      "dependencies": {
+        "@tswift/package-app": "workspace:*",
+        "tswift": "workspace:*",
+      },
+    },
+    "examples/sketch": {
+      "name": "@examples/sketch",
+      "version": "0.0.0",
+      "dependencies": {
+        "tswift": "workspace:*",
+      },
+    },
+    "examples/todo": {
+      "name": "@examples/todo",
+      "version": "0.0.0",
+      "dependencies": {
+        "tswift": "workspace:*",
+      },
+    },
+    "packages/fmt": {
+      "name": "@tswift/fmt",
+      "version": "0.0.0",
+      "dependencies": {
+        "typescript": "^5.4.0",
+      },
+    },
+    "packages/package-app": {
+      "name": "@tswift/package-app",
+      "version": "0.0.0",
+      "dependencies": {
+        "tswift": "workspace:*",
+      },
+    },
+    "packages/tswift": {
+      "name": "tswift",
+      "version": "0.1.0-alpha.0",
+      "bin": {
+        "tswift": "./src/codegen/cli-library.ts",
+      },
+    },
+    "tests": {
+      "name": "@tswift/tests",
+      "version": "0.0.0",
+      "dependencies": {
+        "@examples/chat": "workspace:*",
+        "@examples/kitchen-sink": "workspace:*",
+        "@examples/landmarks": "workspace:*",
+        "@examples/sketch": "workspace:*",
+        "@examples/todo": "workspace:*",
+        "@tswift/fmt": "workspace:*",
+        "@tswift/package-app": "workspace:*",
+        "tswift": "workspace:*",
+        "typescript": "^5.4.0",
+      },
+    },
+  },
+  "packages": {
+    "@examples/chat": ["@examples/chat@workspace:examples/chat"],
+
+    "@examples/kitchen-sink": ["@examples/kitchen-sink@workspace:examples/kitchen-sink"],
+
+    "@examples/landmarks": ["@examples/landmarks@workspace:examples/landmarks"],
+
+    "@examples/sketch": ["@examples/sketch@workspace:examples/sketch"],
+
+    "@examples/todo": ["@examples/todo@workspace:examples/todo"],
+
+    "@tswift/benchmarks": ["@tswift/benchmarks@workspace:benchmarks"],
+
+    "@tswift/fmt": ["@tswift/fmt@workspace:packages/fmt"],
+
+    "@tswift/package-app": ["@tswift/package-app@workspace:packages/package-app"],
+
+    "@tswift/tests": ["@tswift/tests@workspace:tests"],
+
+    "@types/bun": ["@types/bun@1.4.2", "", { "dependencies": { "bun-types": "1.4.2" } }, "sha512-GimotNn7+ZV0uVArItBbriZsR1oNf0+WTzPkdcFrzShI7k2norL0uzEaJT8T33dWr7O/c9ZDuAFQrctKCi72oQ=="],
+
+    "@types/node": ["@types/node@26.5.1", "", { "dependencies": { "undici-types": "~8.9.0" } }, "sha512-CzNm2FezW4VR/LjG6yUdiEgLE/rAQ9Slj5gCu/C2VrdcW7I0ahNZ8DRbHT7zOZ6r3ONgd/bsQIeSaoDGrd1C6g=="],
+
+    "bun-types": ["bun-types@1.4.2", "", { "dependencies": { "@types/node": "*" } }, "sha512-bxV1FgK7yBIzjRe5zBozIM4Bem11ZJcCXSrjWRG3YWLt8yFDePu4cLjpebO8OvPeIE9trbyPF4fuj3Cia4Fj3w=="],
+
+    "lefthook": ["lefthook@2.1.12", "", { "optionalDependencies": { "lefthook-darwin-arm64": "2.1.12", "lefthook-darwin-x64": "2.1.12", "lefthook-freebsd-arm64": "2.1.12", "lefthook-freebsd-x64": "2.1.12", "lefthook-linux-arm64": "2.1.12", "lefthook-linux-x64": "2.1.12", "lefthook-openbsd-arm64": "2.1.12", "lefthook-openbsd-x64": "2.1.12", "lefthook-windows-arm64": "2.1.12", "lefthook-windows-x64": "2.1.12" }, "bin": { "lefthook": "bin/index.js" } }, "sha512-2uOexfsrrRhCiTUWdGyDySxVHHhOFJ8MQejs27dM3hugrQB48/z1ZVlaNoxpZ1SnzQ1GaDIbO5rAvicwyiknYQ=="],
+
+    "lefthook-darwin-arm64": ["lefthook-darwin-arm64@2.1.12", "", { "os": "darwin", "cpu": "arm64" }, "sha512-GSUjqaCuxAYlPOovbjXEWE3HAIa/xOQkTTmZ937zieQldjPLTaC7+s5FHoxKywn+D9riBlofkDqG7Z4f5zzmPA=="],
+
+    "lefthook-darwin-x64": ["lefthook-darwin-x64@2.1.12", "", { "os": "darwin", "cpu": "x64" }, "sha512-qAUHSSw/7Afi5wxkoLkxORxSicCeTBXyVLnRgD6YZra6udviozpK3Aok9Z6FIWeKc5FBijRMSNDxGPTREhsjcQ=="],
+
+    "lefthook-freebsd-arm64": ["lefthook-freebsd-arm64@2.1.12", "", { "os": "freebsd", "cpu": "arm64" }, "sha512-FHZRfKliFNbyz54zsoGdVe9muq67cNjBTZ6jrPPUjI7xUuyCwSpzA+1OpiwJT00L9pP5ZGONBqnGZKnrpC+7Uw=="],
+
+    "lefthook-freebsd-x64": ["lefthook-freebsd-x64@2.1.12", "", { "os": "freebsd", "cpu": "x64" }, "sha512-HYQZPGy2DDEx7dbuotusJpujY5q9igOLgx36qeeQcNQuvvdGHPj2ZGSIsGKhoJ0dw5Qa4knKJoPAHEZQWdV/og=="],
+
+    "lefthook-linux-arm64": ["lefthook-linux-arm64@2.1.12", "", { "os": "linux", "cpu": "arm64" }, "sha512-ipjOri2PB/sk4noPrHQuM5fcpNBjmlKo4qMtXyLnxeOxGYHWZzf0Xi0OtrXHQ//tOprcv40ADvhUuSdcGqigLw=="],
+
+    "lefthook-linux-x64": ["lefthook-linux-x64@2.1.12", "", { "os": "linux", "cpu": "x64" }, "sha512-DmU6xfvqVoFdW+STyc70YI4Ry8vkHGKHx+IJ1Js/Gacq5dv+fiwNzwle3bi28EkL6P8xY67B/CfQfRj4SRU4tg=="],
+
+    "lefthook-openbsd-arm64": ["lefthook-openbsd-arm64@2.1.12", "", { "os": "openbsd", "cpu": "arm64" }, "sha512-vb0J7bElLvoaCWQmna3HntsvoNqMsGAhfjjC99ss1OdCteufZKM3RxCVoMBEbD50Itv2c1Ua2AFVToltVFTy1Q=="],
+
+    "lefthook-openbsd-x64": ["lefthook-openbsd-x64@2.1.12", "", { "os": "openbsd", "cpu": "x64" }, "sha512-QOmhDWqPPK4+99scanfEmbJjUR+JYC93qhr/0bp5Dj3LaR3kVFNWc6zOQUsOTPy/LC6PG759Lej/mr/BtjUL2Q=="],
+
+    "lefthook-windows-arm64": ["lefthook-windows-arm64@2.1.12", "", { "os": "win32", "cpu": "arm64" }, "sha512-eErEyr9AHkRFj6TxpCQeKGd0s6IrtL/VEIZ/ssg8dNfG+ycR4jAW/IAlrJSw6/ZQXb3WtWLaQ6QA5c+TLh7vmg=="],
+
+    "lefthook-windows-x64": ["lefthook-windows-x64@2.1.12", "", { "os": "win32", "cpu": "x64" }, "sha512-0h+WmDVdDriTjloD/UbjPq/ZtqaaJlPAdGcVwMCEdAxfbF0FTgDbKX3igui9g2U/qG2y6QpVhtz1jeiRe7ctaw=="],
+
+    "tswift": ["tswift@workspace:packages/tswift"],
+
+    "typescript": ["typescript@5.9.3", "", { "bin": { "tsc": "bin/tsc", "tsserver": "bin/tsserver" } }, "sha512-jl1vZzPDinLr9eUt3J/t7V6FgNEw9QjvBPdysz9KfQDD41fQrC2Y4vKQdiaUpFT4bXlb1RHhLpp8wtm6M5TgSw=="],
+
+    "undici-types": ["undici-types@8.9.0", "", {}, "sha512-KTDyRTYX8sWmKXAikPHHSyc63CRPETMctyjKFupcC6OBLXT3xsN0e9aF7m+mIXutFWpUXuedtowG7iLOzp0kQg=="],
+  }
+}

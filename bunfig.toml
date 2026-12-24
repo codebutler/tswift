@@ -1,0 +1,55 @@
+[test]
+preload = ["./tests/helpers/preload.ts"]
+
+[lint]
+typeAware = true
+ignorePatterns = ["tests/fixtures/"]
+
+[lint.categories]
+correctness = "error"
+suspicious = "warn"
+
+[lint.rules]
+"@typescript-eslint/no-explicit-any" = "error"
+"@typescript-eslint/prefer-as-const" = "error"
+"@typescript-eslint/no-non-null-assertion" = "warn"
+"@typescript-eslint/consistent-type-imports" = "error"
+"no-debugger" = "error"
+"no-var" = "error"
+"prefer-const" = "error"
+eqeqeq = "error"
+# TypeScript reports these itself, and knows more: that a switch has every case,
+# and that a private member is used through another object of the class.
+getter-return = "off"
+"@typescript-eslint/no-unused-private-class-members" = "off"
+# What is taken off its object here is the `get` and `set` of a property's
+# descriptor, functions of JavaScript's own, and methods called with `.call`.
+"@typescript-eslint/unbound-method" = "off"
+# `void x` says that something is only read, or kept for as long as a function is.
+"@typescript-eslint/no-meaningless-void-operator" = "off"
+
+[[lint.overrides]]
+files = ["tests/**"]
+
+[lint.overrides.rules]
+# The types of `bun:test` say that `rejects` gives nothing to wait for. It does,
+# and `bun:test/valid-expect` asks for the `await`.
+"@typescript-eslint/await-thenable" = "off"
+# Tests turn whatever comes back into text, and sort words.
+"@typescript-eslint/no-base-to-string" = "off"
+"@typescript-eslint/restrict-template-expressions" = "off"
+"@typescript-eslint/require-array-sort-compare" = "off"
+# A Swift value that is an `Error` can be thrown.
+"@typescript-eslint/only-throw-error" = "off"
+
+# These are about types, and never run.
+[[lint.overrides]]
+files = ["tests/types/**"]
+
+[lint.overrides.rules]
+"@typescript-eslint/no-unused-vars" = "off"
+
+[fmt]
+printWidth = 100
+# Xcode writes the first. A document's text and tables stay as they were written.
+ignorePatterns = ["*.xcassets/", "*.md"]

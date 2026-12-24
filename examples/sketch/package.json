@@ -1,0 +1,16 @@
+{
+  "name": "@examples/sketch",
+  "version": "0.0.0",
+  "private": true,
+  "description": "A drawing pad in AppKit, without SwiftUI.",
+  "type": "module",
+  "exports": {
+    "./*": "./*.ts"
+  },
+  "scripts": {
+    "start": "bun run SketchApp.ts"
+  },
+  "dependencies": {
+    "tswift": "workspace:*"
+  }
+}

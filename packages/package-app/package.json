@@ -1,0 +1,13 @@
+{
+  "name": "@tswift/package-app",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Makes a signed macOS app of a program that uses tswift.",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "tswift": "workspace:*"
+  }
+}

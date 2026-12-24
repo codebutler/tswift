@@ -1,0 +1,16 @@
+{
+  "name": "@examples/kitchen-sink",
+  "version": "0.0.0",
+  "private": true,
+  "description": "99 kinds of view.",
+  "type": "module",
+  "exports": {
+    "./*": "./*.ts"
+  },
+  "scripts": {
+    "start": "bun run KitchenSinkApp.ts"
+  },
+  "dependencies": {
+    "tswift": "workspace:*"
+  }
+}

@@ -1,0 +1,29 @@
+{
+  "name": "tswift-workspace",
+  "private": true,
+  "workspaces": [
+    "packages/*",
+    "examples/*",
+    "tests",
+    "benchmarks"
+  ],
+  "type": "module",
+  "scripts": {
+    "package": "bun run packages/package-app/src/index.ts",
+    "build": "bun run --cwd packages/tswift build",
+    "build:dist": "bun run --cwd packages/tswift build:dist",
+    "codegen": "bun run --cwd packages/tswift codegen",
+    "codegen:check": "bun run --cwd packages/tswift codegen:check",
+    "typecheck": "NODE_OPTIONS=--max-old-space-size=4096 bunx tsc --noEmit",
+    "test": "bun test tests/",
+    "fmt": "bun run packages/fmt/src/index.ts"
+  },
+  "devDependencies": {
+    "@types/bun": "latest",
+    "lefthook": "^2.1.6",
+    "typescript": "^5.4.0"
+  },
+  "engines": {
+    "bun": ">=1.5.0"
+  }
+}

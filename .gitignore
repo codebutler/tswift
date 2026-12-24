@@ -1,0 +1,30 @@
+*.o
+*.dylib
+*.so
+*.dSYM/
+.DS_Store
+node_modules/
+.worktrees/
+dist/
+dist-pack/
+tswift-*.tgz
+.claude/*
+!.claude/rules/
+
+# Copied from the top folder when the package is packed
+packages/tswift/README.md
+packages/tswift/LICENSE
+
+# Made by `bun run codegen`, which `bun install` runs too
+generated/
+
+# Compiled asset catalogs, made from tests/assets/*.xcassets by
+# `bun run tests/assets/build.ts`
+tests/assets/*.bundle/
+
+# What `bun build --compile` leaves behind when it is interrupted
+*.bun-build
+
+# What `bun test --coverage` writes
+coverage/
+.claude/scheduled_tasks.lock

@@ -1,0 +1,16 @@
+{
+  "name": "@examples/todo",
+  "version": "0.0.0",
+  "private": true,
+  "description": "A small app, with a menu bar icon.",
+  "type": "module",
+  "exports": {
+    "./*": "./*.ts"
+  },
+  "scripts": {
+    "start": "bun run TodoApp.ts"
+  },
+  "dependencies": {
+    "tswift": "workspace:*"
+  }
+}

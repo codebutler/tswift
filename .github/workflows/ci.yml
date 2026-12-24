@@ -1,0 +1,103 @@
+# Every step runs a command that also runs locally.
+#
+# The image goes with the pinned SDK (`PINNED_SDK_VERSION` in `codegen/sdk.ts`):
+# `xcode-27` is the only hosted one with macOS 27 (actions/runner-images#14404).
+# It has several Xcodes, and code generation finds the SDK whichever is the
+# default. On another image it would describe, and the tests would call, other
+# versions of Apple's libraries. If it is unavailable, wait; do not unpin.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-test:
+    runs-on: xcode-27
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      # ── Native build ────────────────────────────────────────────────
+      # Installing has done both already, but only warns when one fails.
+      - name: Build native libraries
+        run: bun run build
+
+      - name: Build test fixtures
+        run: make -C tests/fixtures
+
+      # ── Static checks ───────────────────────────────────────────────
+      - name: Typecheck
+        run: bun run typecheck
+
+      - name: Lint
+        run: bun lint --quiet
+
+      - name: Formatting
+        run: bun fmt --check
+
+      # ── Code generation ─────────────────────────────────────────────
+      # Regenerates twice and compares content hashes. `generated/` is a build
+      # artifact, so a run that is not reproducible makes every real diff
+      # indistinguishable from churn.
+      - name: Code-generation determinism
+        run: bun run codegen:check
+
+      # ── Tests ───────────────────────────────────────────────────────
+      - name: Unit tests
+        run: bun test tests/codegen tests/abi tests/objc tests/harness
+
+      - name: Runtime tests
+        run: bun test tests/runtime
+
+      # Some of these need a display, which the runner has.
+      - name: Turn on keyboard navigation
+        run: defaults write -g AppleKeyboardUIMode -int 2
+
+      - name: GUI integration tests
+        run: bun test tests/integration
+
+      # ── Distribution ────────────────────────────────────────────────
+      - name: Build assets
+        run: bun run tests/assets/build.ts
+
+      - name: Distribution build
+        run: bun run build:dist
+
+      - name: Pack
+        working-directory: packages/tswift
+        run: bun pm pack --destination ../../dist-pack
+
+      # Installing the packed artifact into an empty project is the only check
+      # that catches a missing `files` entry or a dependency that only resolves
+      # inside this repo.
+      - name: Install from the packed artifact
+        run: |
+          set -euo pipefail
+          tarball="$(ls dist-pack/*.tgz | head -1)"
+          rm -rf /tmp/tswift-consumer
+          mkdir -p /tmp/tswift-consumer
+          cd /tmp/tswift-consumer
+          bun init -y >/dev/null
+          bun add "$GITHUB_WORKSPACE/$tarball"
+          # Bun blocks dependency lifecycle scripts by default. Without the
+          # postinstall, generated/ never exists and the first import fails
+          # ("Cannot find module '../../../generated/...'") — measured.
+          bun pm trust tswift
+          cp "$GITHUB_WORKSPACE/tests/package/installed.ts" .
+          bun run installed.ts
+
+      - name: Example smoke tests
+        run: bun test tests/smoke
