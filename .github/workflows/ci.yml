@@ -101,3 +101,39 @@ jobs:
 
       - name: Example smoke tests
         run: bun test tests/smoke
+
+  test-intel:
+    name: Intel macOS (x86_64)
+    # macOS 27 dropped Intel hardware, so the latest hosted Intel runner is
+    # macOS 26 (without the pinned 27.2 SDK). Keep this non-blocking until
+    # x86_64 execution and SDK differences are resolved.
+    runs-on: macos-26-intel
+    continue-on-error: true
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - name: Print runner info
+        run: |
+          uname -m
+          sw_vers
+          xcrun --sdk macosx --show-sdk-version
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Build native libraries
+        run: bun run build
+
+      - name: Build test fixtures
+        run: make -C tests/fixtures
+
+      - name: ABI, ObjC, and harness tests
+        run: bun test tests/abi tests/objc tests/harness
+
+      - name: Runtime tests
+        run: bun test tests/runtime
