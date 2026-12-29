@@ -1,8 +1,14 @@
 # tswift
 
-SwiftUI apps in TypeScript. [Bun](https://bun.sh) calls Apple's Swift and
-Objective-C libraries directly: the views are SwiftUI's own, under Swift's own
-names, with types.
+Write native macOS apps in TypeScript with SwiftUI and AppKit. **tswift** calls Apple's Swift and Objective-C frameworks directly from [Bun](https://bun.sh) over FFI—no hand-written wrappers, no WebViews, and no Swift compiler required at runtime.
+
+The TypeScript API is generated directly from the macOS SDK on your machine, exposing SwiftUI's actual views, modifiers, and types alongside Objective-C frameworks like AppKit.
+
+> **Warning:** tswift is unstable and in early alpha. APIs, import paths, and generated bindings may change without notice.
+
+## Quick Look
+
+### SwiftUI
 
 ```ts
 import {
@@ -36,8 +42,9 @@ app.openWindow("main");
 await app.run();
 ```
 
-Objective-C's frameworks are there too, AppKit among them. Their classes can be
-extended, and a delegate or a block is made of functions:
+### AppKit (Objective-C)
+
+You can also use Objective-C frameworks directly—subclassing Cocoa classes, overriding methods, and passing JS functions as delegates or blocks:
 
 ```ts
 import { launchApp } from "tswift";
@@ -61,16 +68,20 @@ class Dots extends NSView {
 
   override drawRect() {
     NSColor.systemPinkColor.setFill();
-    for (const { x, y } of this.dots)
-      NSBezierPath.bezierPathWithOvalInRect([x - 8, y - 8, 16, 16])
-        .fill();
+    for (const { x, y } of this.dots) {
+      NSBezierPath.bezierPathWithOvalInRect([x - 8, y - 8, 16, 16]).fill();
+    }
   }
 }
 
 const app = launchApp();
-// Titled, closable and resizable; buffered.
-const window = NSWindow.alloc()
-  .initWithContentRect_styleMask_backing_defer([200, 200, 480, 320], 11n, 2n, false);
+// Style mask 11n = titled | closable | resizable; backing 2n = buffered.
+const window = NSWindow.alloc().initWithContentRect_styleMask_backing_defer(
+  [200, 200, 480, 320],
+  11n,
+  2n,
+  false,
+);
 window.isReleasedWhenClosed = false;
 window.title = "Click me";
 window.contentView = new Dots();
@@ -81,280 +92,246 @@ window.makeKeyAndOrderFront(null);
 await app.run();
 ```
 
-## No wrappers
+## No Wrappers
 
-A bridge usually has native code for each thing it exposes, and somebody has to write
-more of it whenever Apple adds something. Here nobody does.
+Most native bridges require hand-maintained glue code for every API they expose. tswift avoids that entirely:
 
-- **One small piece of native code serves all of Apple's API.** It is about 1,800 lines of
-  Swift, C, Objective-C and assembly, for both kinds of Mac. One routine makes the calls,
-  whatever a function takes and returns. Only SwiftUI has something of its own there: a
-  few generic types for it to call, such as a `View` that asks TypeScript for its body.
-- **The rest is generated from the SDK on your Mac:** 25,385 functions of Swift's and
-  82,889 methods of Objective-C's, with their types.
-- **Another library takes no native code of yours.** One of Apple's is a name in
-  [a list](packages/tswift/src/codegen/api-frameworks.ts). FoundationModels, the language
-  model on your Mac, came without a line of it. For
-  [a Swift library of your own](#your-own-swift), it is one command.
-- **An app needs no Swift compiler** where it runs, nor to be built.
+- **One small native runtime covers all Apple APIs.** Roughly 1,800 lines of Swift, C, Objective-C, and assembly (supporting both Apple Silicon and Intel) handle arbitrary Swift and Objective-C calls generically. Only SwiftUI needs a handful of generic adapter types (such as a `View` wrapper that delegates `body` to TypeScript).
+- **Everything else is generated from your macOS SDK:** 25,385 Swift functions and 82,889 Objective-C methods, with full TypeScript types.
+- **Adding new frameworks takes zero native code.** Enabling another Apple framework is a single entry in [`api-frameworks.ts`](packages/tswift/src/codegen/api-frameworks.ts)—`FoundationModels` was added without writing a line of native code. Wrapping [your own Swift library](#calling-your-own-swift-libraries) takes one CLI command.
+- **No Swift compiler needed to build or run apps.** For Swift features that have no exported symbol in Apple's dylibs (default arguments, `@_alwaysEmitIntoClient` functions, key paths), tswift generates and precompiles per-module client libraries (~12 MB total) when tswift itself is built—not when you build your app. See [How It Works](#how-it-works) for details.
 
-Some Swift is generated as well, and compiled by Apple's compiler. What Swift compiles into
-its callers, such as default arguments and key paths, is in no library of Apple's, so tswift
-has one for each module, 12 MB together. They are built with tswift, not with your app.
-[How it works](#how-it-works) has the details.
+## Examples
 
-## Where it stands
+| Example | Description |
+|---|---|
+| [`examples/todo`](examples/todo) | Compact SwiftUI to-do app with an AppKit menu bar status item. |
+| [`examples/sketch`](examples/sketch) | Pure AppKit drawing pad with a custom `NSView`, toolbar, menus, undo, and printing. |
+| [`examples/chat`](examples/chat) | Local LLM chat app backed by Apple Foundation Models or [Ollama](https://ollama.com). |
+| [`examples/landmarks`](examples/landmarks) | View-for-view port of Apple's Landmarks sample app. |
+| [`examples/kitchen-sink`](examples/kitchen-sink) | Showcase of 99 SwiftUI view types. |
 
-**This is an alpha.** Names and import paths can still change. It is an independent
-project, not one of Apple's or Bun's.
+## Requirements & Installation
 
-- [`examples/todo`](examples/todo) is a small app, with a menu bar icon.
-- [`examples/sketch`](examples/sketch) is a drawing pad in AppKit alone: a view that draws itself, a toolbar, menus, undo, printing.
-- [`examples/chat`](examples/chat) is a chat with a language model on your Mac: Apple's, or one in [Ollama](https://ollama.com).
-- [`examples/landmarks`](examples/landmarks) is Apple's Landmarks sample, ported view for view.
-- [`examples/kitchen-sink`](examples/kitchen-sink) shows 99 kinds of view.
+tswift is not published to npm yet. To build and run it locally, you need:
 
-## Install
-
-Not on npm yet. You need a Mac with Apple silicon, macOS 27, Bun 1.5 or later, and
-Xcode 27.2 or its Command Line Tools.
+- Apple Silicon Mac
+- macOS 27
+- Bun 1.5 or later
+- Xcode 27.2 or Command Line Tools 27.2
 
 ```bash
 git clone https://github.com/codebutler/tswift.git
 cd tswift
-bun install              # builds the native libraries, then generates the API
+bun install              # builds the native libraries and generates SDK bindings
 bun run examples/todo/TodoApp.ts
 ```
 
-The first install takes a few minutes, as it compiles the native libraries and generates
-the API. Generating again takes about one.
+The initial `bun install` takes a few minutes because it compiles the native libraries and runs SDK codegen. Subsequent codegen runs (`bun run codegen`) take under a minute.
 
-To use it from another project, make a package with `bun pm pack` and add that.
-Bun does not run a package's install script until you trust it, and this one
-generates the API:
+### Using tswift in another project
+
+Pack the workspace package and install the tarball in your project:
+
+```bash
+(cd packages/tswift && bun pm pack)
+```
+
+Then in your project:
 
 ```bash
 bun add ./tswift-0.1.0-alpha.0.tgz
 bun pm trust tswift
 ```
 
-Without it, imports fail with `Cannot find module '…/generated/…'`. If you run
-`tsc`, turn off `noUncheckedIndexedAccess`, which `bun init` turns on and
-tswift's own sources do not pass.
+`bun pm trust tswift` is required so Bun runs the `postinstall` script that generates bindings against your local SDK. Without it, imports fail with `Cannot find module '…/generated/…'`.
 
-## Writing Swift in TypeScript
+> **TypeScript note:** If you type-check with `tsc`, disable `noUncheckedIndexedAccess` in `tsconfig.json`. `bun init` enables it by default, and tswift's generated/runtime sources do not currently compile with it enabled.
 
-- **Calls.** Arguments without a label come first, in order; those with one go in
-  an object; a trailing closure is last.
-  `Text("Hi").padding(8)`, `VStack({ spacing: 12 }, () => […])`, `Text({ verbatim: "Hi" })`.
-- **Values.** `null` is `nil`. A number is a `Double` and a bigint an `Int`, and
-  either is accepted where only one fits. An array is an array, an option set, or
-  what a builder contains. A tuple is an array.
-- **Views.** `class … extends View`, with a `body()`. As a type, `View` is any view. `this.state(0)` is `@State`,
-  `this.model(Todos)` is `@Environment(Todos.self)`, `this.environmentValue("colorScheme")`
-  is `@Environment(\.colorScheme)`, `this.namespace()` is `@Namespace`.
-  `ViewModifier` is the same with `body(content)`.
-- **Models.** `class … extends Observable` is `@Observable`. Views follow what
-  their bodies read. `bind(model, "name")` is `$model.name`; pass `this.count` itself
-  for `$count`. Assign a new array rather than changing one in place.
-- **In builders,** `when(condition, () => …)` is `if`, and `when(value, (v) => …)` is
-  `if let`, for a value that may be missing. A third argument is `else`. They are in
-  `tswift/SwiftUI`, as all that a view is written with.
-- **Key paths.** `keyPath(EnvironmentValues, "colorScheme")` is `\EnvironmentValues.colorScheme`.
-- **Subscripts.** `scores.subscript("a", { default: 0 })` reads and
-  `scores.setSubscript("a", 5n)` assigns.
-- **Swift's members of a JavaScript value.** `asSwift(1234.5).formatted()`, `asSwift(rect, CGRect).insetBy({ dx: 5, dy: 5 })`.
-- **Enums.** `caseOf(result)` is Swift's `switch`: `{ name: "success", value: … }`, and
-  TypeScript knows what each case carries.
-- **Async functions** give promises, and errors Swift throws are thrown. What Swift threw
-  is the `error` of what you catch: `e.error instanceof URLError`.
-- **Imports.** A module of Swift's is `tswift/SwiftUI`, `tswift/Foundation`; a
-  framework of Objective-C's is `tswift/objc/AppKit`. One class of it is
-  `tswift/objc/AppKit/NSWindow`, which starts about 50 ms sooner than all of AppKit
-  under plain `bun`, and saves `tsc` 400 MB of memory and a second and a half. What goes with any of them,
-  such as `asSwift`, `keyPath` and `launchApp`, is in `tswift`.
-- **Objective-C** objects are made as in Objective-C, `NSWindow.alloc().init()`, or with `new`. A name has `_` for each `:` inside it. Properties are
-  properties: `window.title = "Hi"`, `window.contentView?.subviews.count`.
-  A block is a function. A delegate is made of functions: `makeCLLocationManagerDelegate({
-  locationManager_didUpdateLocations: (manager, locations) => … })`. A completion handler that one is given is a function to call.
-- **Your own AppKit views and windows** extend Apple's classes:
+## Usage Guide
 
+### Swift-to-TypeScript Conventions
+
+| Concept | Swift | TypeScript (`tswift`) |
+|---|---|---|
+| Function calls | `VStack(spacing: 12) { … }`<br>`Text(verbatim: "Hi")` | Unlabeled args first, labeled args in an object, trailing closure last:<br>`VStack({ spacing: 12 }, () => […])`<br>`Text({ verbatim: "Hi" })` |
+| Nil & primitives | `nil`, `Double`, `Int`, tuples, option sets | `null` for `nil`; `number` (`Double`) and `bigint` (`Int`)—either is accepted when unambiguous; arrays for Swift arrays, tuples, option sets, and view builders |
+| Views & state | `struct Counter: View`<br>`@State`, `@Environment(Todos.self)`, `@Environment(\.colorScheme)`, `@Namespace` | `class Counter extends View` with `body()` (as a type, `View` represents any view)<br>`this.state(0)`, `this.model(Todos)`, `this.environmentValue("colorScheme")`, `this.namespace()` (`ViewModifier` uses `body(content)`) |
+| Observable models | `@Observable class Todos`<br>`$model.name`, `$count` | `class Todos extends Observable` (views track properties read in `body()`; assign new arrays instead of mutating in place)<br>`bind(model, "name")`; pass `this.count` directly for state bindings |
+| View builders | `if`, `if let`, `ForEach` | `when(cond, () => …)` / `when(opt, (v) => …)` (optional 3rd arg for `else`), `ForEach(...)` — imported from `"tswift/SwiftUI"` |
+| Key paths | `\EnvironmentValues.colorScheme` | `keyPath(EnvironmentValues, "colorScheme")` |
+| Subscripts | `scores["a", default: 0]`<br>`scores["a"] = 5` | `scores.subscript("a", { default: 0 })`<br>`scores.setSubscript("a", 5n)` |
+| Swift extensions on JS values | `1234.5.formatted()`<br>`rect.insetBy(dx: 5, dy: 5)` | `asSwift(1234.5).formatted()`<br>`asSwift(rect, CGRect).insetBy({ dx: 5, dy: 5 })` |
+| Associated-value enums | `switch result { case .success(let v): … }` | `caseOf(result)` returns a discriminated union (`{ name: "success", value: … }`) |
+| Async & errors | `try await fetch()` | Returns a `Promise`; Swift errors throw a `SwiftError` whose `.error` holds the typed Swift error (e.g., `e.error instanceof URLError`) |
+
+### Imports & Covered Frameworks
+
+- **SwiftUI (views + helpers):** `tswift/SwiftUI` exports both Apple's SwiftUI API and the helpers used to write SwiftUI apps (`View`, `ViewModifier`, `Observable`, `ForEach`, `when`, `bind`, `launchScenes`, etc.).
+- **General runtime helpers:** `tswift` exports cross-module utilities such as `asSwift`, `asObjC`, `keyPath`, `caseOf`, `launchApp`, and `SwiftError`.
+- **Other Swift modules:** `tswift/Foundation`, `tswift/Charts`, etc.
+  Generated bindings currently cover **25,385 functions** across SwiftUI, Foundation, the Swift standard library, Charts, Combine, CoreGraphics, CoreML, CryptoKit, FoundationModels, MapKit, PhotosUI, StoreKit, UniformTypeIdentifiers, and related support/overlay modules.
+- **Objective-C frameworks:** `tswift/objc/AppKit`, `tswift/objc/Foundation`, etc., covering every macOS system framework that exports Objective-C classes.
+- **Per-class Objective-C imports:** You can import individual classes such as `tswift/objc/AppKit/NSWindow` instead of the whole framework barrel. Under `bun`, this trims ~50 ms from startup time; under `tsc`, it avoids loading the entire framework (~400 MB less memory and ~1.5 s faster type-checking).
+
+### Objective-C Interop & Subclassing
+
+Objective-C APIs follow standard Cocoa conventions with colons mapped to underscores:
+
+- **Instantiation:** `NSWindow.alloc().init()` or `new NSWindow()`
+- **Properties:** `window.title = "Hi"`, `window.contentView?.subviews.count`
+- **Blocks & completion handlers:** Pass ordinary JS functions; completion handlers passed into your callbacks are callable functions.
+- **Delegates:** Use generated delegate factories, e.g.:
+  ```ts
+  makeCLLocationManagerDelegate({
+    locationManager_didUpdateLocations: (manager, locations) => { … },
+  });
+  ```
+- **Subclassing AppKit & Swift classes:** Extend Objective-C classes directly in TypeScript and override getters/methods:
   ```ts
   class Canvas extends NSView {
     strokes = 0;
     override get acceptsFirstResponder() { return true; }
-    override mouseDown(event: NSEvent) { super.mouseDown(event); this.strokes += 1; }
+    override mouseDown(event: NSEvent) {
+      super.mouseDown(event);
+      this.strokes += 1;
+    }
   }
   const canvas = Canvas.alloc().initWithFrame([0, 0, 200, 100]);
   ```
+  Swift `open` classes can also be subclassed (`class CustomEncoder extends JSONEncoder { … }`) and constructed with `new`. For Swift classes bridged to AppKit (like `NSHostingView`), use `asObjC(NSHostingView, NSView)` when subclassing or calling Objective-C methods.
 
-  So can Swift's own `open` classes be, `class Mine extends JSONEncoder { … }`, which are
-  made with `new`. One that AppKit knows too is extended as `asObjC(NSHostingView, NSView)`.
+### Calling Your Own Swift Libraries
 
-The API covers SwiftUI, Foundation, the standard library, Charts, Combine, CoreGraphics,
-CoreML, CryptoKit, FoundationModels, MapKit, PhotosUI, StoreKit, UniformTypeIdentifiers
-and a few smaller modules: 25,385 functions. Objective-C covers every system framework that has classes.
-
-### Your own Swift
-
-Build the library with `-enable-library-evolution -emit-module-interface`, and
+Compile your Swift library with library evolution and module interface emission enabled (`-enable-library-evolution -emit-module-interface`), then generate TypeScript bindings with the `tswift` CLI:
 
 ```bash
 bunx tswift Kit.swiftinterface libKit.dylib --out src/swift
 ```
 
-writes `src/swift/Kit.ts`, to import like the rest.
+This emits `src/swift/Kit.ts` (along with its library metadata and a client dylib if needed for inlinable/default-arg functions), which you can import like any SDK module.
 
-### Making an app
+### Packaging a Standalone `.app` Bundle
 
 ```bash
 bun run package examples/todo/TodoApp.ts --name Todo --id com.example.todo
 ```
 
-makes `dist/Todo.app`, with everything in it, signed for this Mac only.
-Your TypeScript is compiled ahead of time, with Bun's compiler, which its makers call
-experimental; a type error stops it. An app is about 122 MB before it has any content,
-nearly all of it Bun.
+This builds a self-contained `dist/Todo.app` bundle, ad-hoc signed for the local Mac. Your TypeScript is ahead-of-time compiled using Bun's compiler (currently marked experimental by Bun; type errors fail the build). An empty packaged app is roughly **122 MB**, almost all of which is the embedded Bun runtime.
 
 ## Performance
 
-Apple's Landmarks sample, as Apple wrote it and as `examples/landmarks`:
+### App-level: Apple's Landmarks sample (`examples/landmarks`)
 
-| | Swift | tswift | |
-|---|---|---|---|
-| Launch, until its window is on screen | 0.58 s | 0.82 s | 1.4× |
-| CPU time used by then | 1.20 s | 1.38 s | 1.2× |
-| Memory, 3 seconds later | 115 MB | 188 MB | 1.6× |
-| Size, without the photographs | 2 MB | 122 MB | |
+| Metric | Native Swift | tswift | Ratio |
+|---|---:|---:|---:|
+| Launch time (to first window on screen) | 0.58 s | 0.82 s | 1.4× |
+| CPU time during launch | 1.20 s | 1.38 s | 1.2× |
+| Memory usage (3 s after launch) | 115 MB | 188 MB | 1.6× |
+| App bundle size (excluding images) | 2 MB | 122 MB | — |
 
-Single calls (`benchmarks/calls.ts` and `calls.swift`):
+### Microbenchmarks (`benchmarks/calls.ts` vs. `benchmarks/calls.swift`)
 
-| | Swift | tswift | |
-|---|---|---|---|
-| Make and lay out a view of 100 rows | 8.3 ms | 16.9 ms | 2.0× |
+| Benchmark | Native Swift | tswift | Ratio |
+|---|---:|---:|---:|
+| Construct and lay out a 100-row view | 8.3 ms | 16.9 ms | 2.0× |
 | `Text("Hello").bold().padding(8)` | 0.17 µs | 18 µs | 110× |
 | `"hello".uppercased()` | 0.01 µs | 3.1 µs | 310× |
 
-A call from TypeScript costs microseconds because it does at run time what Swift's compiler
-does beforehand: a little under a third of it is choosing the overload, and most of the rest
-is putting arguments and results where Swift wants them. SwiftUI's layout and drawing are the
-same code in both, and about half of the time for the 100 rows. An app feels the
-difference where it makes many views at once: a frame at 60 Hz is 16.7 ms.
+Individual FFI calls cost a few microseconds because tswift performs at runtime what the Swift compiler resolves statically: roughly a third of per-call overhead is overload resolution, and most of the rest is marshaling arguments and return values into Swift's ABI layout. SwiftUI's actual layout and rendering run natively in both cases (accounting for about half the 100-row benchmark). In practice, overhead is mainly noticeable when constructing large numbers of views in a single frame (at 60 Hz, one frame budget is 16.7 ms).
 
-Measured on an M1 Pro with macOS 27 and Bun 1.5.0, both apps built for release and
-tswift's compiled ahead of time. Launches are the median of five, one of them the first;
-calls are the best of many batches. Some other programs were running.
+*Measured on an M1 Pro running macOS 27 and Bun 1.5.0, comparing release Swift builds against AOT-compiled tswift bundles. Launch numbers are the median of five runs (including one cold launch); call benchmarks report the best of multiple batches on a normal desktop session.*
 
-## What does not work
+## How It Works
 
-- **It has never run on an Intel Mac.** The code for it is built, and that is all.
-- **A long `List` is slow.** It makes all of its rows before it shows any: 1,000 take most of
-  a second. A `LazyVStack` in a `ScrollView` makes those on screen.
-- What is left out of the API is listed with the reason, in `skippedFunctions` in
-  `generated/api/_functions.ts`: mostly operators and macros.
-- Key paths of subscripts and optional chains.
-- Adding a task to a task group while something else the closure called has not been awaited.
-- Objective-C arguments have the header's type, but an array is not checked for what it holds,
-  and a protocol whose methods are all optional, as most delegates' are, accepts any object.
-- A class can override its superclass's methods, but not its initializers, nor a Swift method
-  that returns `some P`. It cannot add methods for Objective-C to call, as a button's target
-  would need; override the button's `sendAction_to` instead, as `examples/sketch` does.
-- In an app, a timer from an import of `node:timers`, or `AbortSignal.timeout`, can be 50 ms
-  late. The global `setTimeout` and its like, and `Bun.sleep`, are on time.
-- AppKit does not ask `applicationShouldTerminateAfterLastWindowClosed`. Quit in the window's
-  `windowWillClose`.
-- An app is signed for the Mac it was made on. Notarizing one has not been tried.
+Swift has no C-style FFI header format: symbols are name-mangled, generic functions take hidden type-metadata and witness-table arguments in compiler-determined positions, and `swiftcc` uses custom register conventions. Guessing any part of the ABI crashes. Instead of hand-writing wrappers or parsing Swift syntax in TypeScript, tswift queries Apple's compilers once against your local SDK and generates typed bindings and a dispatch catalog.
 
-## How it works
+### 1. SDK Codegen
 
-Swift has no stable way to call it from another language: no headers, names that are
-encoded, arguments that nobody writes. A guess at any of it crashes. So nothing here is
-guessed, and nothing here reads Swift. Apple's own compilers are asked, once, on your Mac,
-and what they answer is written down as TypeScript.
+`bun run codegen` runs in under a minute and produces ~28,800 generated files under `packages/tswift/generated/` (gitignored):
 
-### Asking the compilers
+1. **Declarations:** Every Swift framework ships a `.swiftinterface`. tswift invokes `swift-frontend -dump-ast -dump-ast-format json` to obtain the compiler's type-checked AST—every type, function, parameter label, default value, and generic constraint.
+2. **Symbols:** Exported symbol names are read from the SDK's `.tbd` files and joined with the AST by USR (Unified Symbol Resolution ID). No mangled names are constructed by hand.
+3. **Hidden generic parameters:** To discover the exact order of implicit metadata and protocol witness table arguments for generic functions, tswift synthesizes minimal stub bodies for each interface declaration, compiles to LLVM IR, and reads the compiler-emitted parameter layout directly.
+4. **C type names:** `swift-symbolgraph-extract` provides Swift's imported names for C and Objective-C types.
 
-`bun run codegen` takes under a minute. For Swift, module by module:
-
-1. **What is declared.** Every framework comes with a `.swiftinterface`, the text of its
-   public API. Swift's compiler reads it and dumps what it understood as JSON
-   (`swift-frontend -dump-ast -dump-ast-format json`): every type, function, parameter,
-   default and constraint, checked and resolved.
-2. **What it is called in the library.** The SDK lists each library's symbols in `.tbd`
-   files. Both sides have the compiler's own id of a declaration, and are joined by it. No
-   name is put together by hand.
-3. **What it is passed.** A generic function also takes the types it is used with and how
-   each conforms to its protocols, in an order that only the compiler knows. An interface
-   has no code, so each function is given a body that never returns, the module is compiled,
-   and the compiler's intermediate code (LLVM IR) names every argument.
-4. **What Swift calls C's types** comes from `swift-symbolgraph-extract`.
-
-`Text.tracking` starts as this line of Apple's:
+For example, this SwiftUI declaration:
 
 ```swift
 nonisolated public func tracking(_ tracking: CGFloat) -> Text
 ```
 
-and ends as an entry of the catalog, which says how to call it (shortened here), and a
-declaration, which says so to TypeScript:
+produces a runtime catalog entry and TypeScript method signature:
 
 ```ts
-{ symbol: "$s7SwiftUI4TextV8trackingyAC12CoreGraphics7CGFloatVF", context: "SwiftUI.Text",
-  params: [{ label: "", type: "CoreGraphics.CGFloat" }], result: "SwiftUI.Text", … }
+// Catalog entry (abbreviated)
+{
+  symbol: "$s7SwiftUI4TextV8trackingyAC12CoreGraphics7CGFloatVF",
+  context: "SwiftUI.Text",
+  params: [{ label: "", type: "CoreGraphics.CGFloat" }],
+  result: "SwiftUI.Text",
+  …
+}
 
+// Generated declaration
 tracking(arg: number): Text;
 ```
 
-For Objective-C, Clang reads every public header of the SDK in one go, through `libclang`,
-and gives 82,889 methods with their types, what can be `nil`, and the signature of each
-block. The Objective-C runtime says which of them this macOS has.
+For Objective-C, a small `libclang` helper parses all public macOS SDK headers in a single pass—extracting **82,889 methods** along with nullability annotations and full block signatures—and cross-checks them against the Objective-C runtime for the current OS.
 
-All of it is in `packages/tswift/generated`, 28,797 files, and none of it is in git.
+### 2. Client Libraries for No-Symbol APIs
 
-### What has no symbol
+Some Swift APIs do not exist as exported symbols in Apple's dylibs: `@_alwaysEmitIntoClient` functions, default argument generators, key path literals, and metadata for imported C types are normally compiled into each caller binary. When tswift itself is built, it generates and compiles per-module client dylibs exporting these thunks via the real Swift compiler. Packaged apps bundle these dylibs, so end users never need Xcode or Swift installed.
 
-Some of Swift's API is in no library. Default arguments, functions marked
-`@_alwaysEmitIntoClient` and key paths are compiled into each program that uses them. For
-those the real compiler makes a library too, with one function for each, when tswift itself
-is built. An app takes it along, and so needs no compiler.
+### 3. Runtime Dispatch & Bridging
 
-### A call
+When you run `Text("Hi").tracking(2)`:
 
-`Text("Hi").tracking(2)` looks `tracking` up in the catalog, picks the overload by Swift's
-own rules, and asks the Swift runtime for the types it needs. Then one function in assembly
-fills the registers as Swift's calling convention has them, `self` included, calls Apple's
-code, and brings back what is in the registers after it.
+1. The runtime looks up `tracking` in the catalog, resolves the overload using Swift's ranking rules, and fetches any required type metadata or witness tables from the Swift runtime.
+2. A small assembly trampoline loads arguments into the exact registers expected by Swift's calling convention (including `self`), invokes the native symbol, and reads the return registers back into JavaScript.
 
-It goes the other way as well. A TypeScript function that is given to Swift becomes a
-closure of Swift's, with a context that Swift counts references to. When SwiftUI calls it,
-from whichever thread, it runs on the JavaScript thread while the caller waits.
+Callbacks work in reverse: a TypeScript function passed to Swift becomes a Swift closure backed by a reference-counted context. When SwiftUI or AppKit invokes it—even from a background thread—the trampoline dispatches execution onto the JavaScript thread and blocks the native caller until it returns.
 
-What Swift does itself, it does: making strings, copying and destroying values, checking
-conformances, and noticing what a view's `body` read. Views and models written in TypeScript
-are shown to SwiftUI by a few generic types in Swift, which hold a number and ask TypeScript
-for the rest.
+Core operations like string construction, value copy/destroy, protocol conformance checks, and `@Observable` dependency tracking are handled by the Swift runtime itself. TypeScript `View` and `Observable` subclasses are exposed to SwiftUI through a small set of prebuilt generic Swift adapters that store an ID and delegate back to TypeScript.
+
+## Known Limitations
+
+- **Intel Macs are untested.** Universal (`arm64` + `x86_64`) native binaries are built, but tswift has only been run on Apple Silicon.
+- **Large `List` views are eager.** `List` materializes all rows upfront (1,000 rows take the better part of a second). Use `LazyVStack` inside a `ScrollView` for large collections.
+- **Skipped Swift APIs.** Operators, macros, and a small set of non-callable declarations are omitted from the generated API; the full list with reasons is in `skippedFunctions` inside `generated/api/_functions.ts`.
+- **Key path gaps.** Subscript key paths (`\.[0]`), optional chains (`\.a?.b`), and key paths on TypeScript-defined classes are not supported.
+- **Task groups.** Adding a child task to a Swift task group while an earlier call from the same closure is still unawaited is not supported.
+- **Objective-C type precision.** Element types of Objective-C arrays are not checked at compile time, and protocols whose methods are all optional (including most delegates) accept any object in TypeScript.
+- **Subclassing limits.** Subclasses can override superclass methods, but not initializers or Swift methods returning `some P`. You cannot expose new custom selector methods to Objective-C (such as a button target action); override `sendAction_to` on the control instead (see `examples/sketch`).
+- **Timer precision in apps.** Global `setTimeout`/`setInterval` and `Bun.sleep` wake the app event loop on time, but timers created via `node:timers` imports or `AbortSignal.timeout` may fire up to 50 ms late while the app is idle.
+- **App termination.** AppKit does not automatically invoke `applicationShouldTerminateAfterLastWindowClosed`; terminate explicitly from your window delegate's `windowWillClose`.
+- **Code signing & notarization.** Packaged `.app` bundles are ad-hoc signed for local use only. Notarization has not been tested.
 
 ## Contributing
 
-Bug reports and pull requests are welcome. For a call that fails, say what it is in Swift,
-what you wrote, and the whole error. A change needs a test that fails without it.
+Bug reports and pull requests are welcome. When reporting a failing API call, please include the equivalent Swift code, the TypeScript you wrote, and the full error output. Code changes should include a test that fails without the fix.
+
+### Development Commands
 
 ```bash
-bun run typecheck
-bun lint
-bun fmt                      # one line for each call of a chain
-make -C tests/fixtures       # Swift that the tests call
-bun test tests/runtime       # and tests/codegen, objc, abi, integration, smoke
-bun run codegen              # generate the API again
+bun run typecheck            # TypeScript check (must pass with 0 errors)
+bun lint                     # Linter (no-explicit-any enforced)
+bun fmt                      # Format code (one line per chained call)
+make -C tests/fixtures       # Build Swift test fixtures
+bun test tests/runtime       # Run test suites (also codegen, objc, abi, integration, smoke)
+bun run codegen              # Regenerate SDK bindings
 ```
 
-The library is in `packages/tswift`. The examples, the tests and what makes an app are
-packages of their own, which import it by its name.
+### Repository Layout
 
-[`CLAUDE.md`](./CLAUDE.md) has the project's rules, and [`.claude/rules/`](.claude/rules)
-how each part works, for people as much as for coding agents.
+- `packages/tswift` — Core library, native trampolines/adapters, and SDK codegen.
+- `packages/package-app` — Standalone `.app` bundle packager.
+- `packages/fmt` — Formatter wrapper preserving chained-call layout.
+- `examples/*` — Standalone example apps importing `tswift`.
+- `tests/` — Unit, ABI, codegen, Objective-C, runtime, integration, and smoke test suites.
+
+See [`CLAUDE.md`](CLAUDE.md) for engineering guidelines and [`.claude/rules/`](.claude/rules) for detailed documentation of the codegen pipeline, runtime architecture, Swift ABI notes, and testing conventions.
 
 ## License
 
-[MIT](LICENSE), but for `examples/landmarks`, which is a port of Apple's sample and
-under [Apple's license](examples/landmarks/LICENSE.txt).
+[MIT](LICENSE), except [`examples/landmarks`](examples/landmarks), which is a port of Apple's sample code and remains under [Apple's license](examples/landmarks/LICENSE.txt).
